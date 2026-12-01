@@ -341,7 +341,24 @@
       "publishedAt": "2026-11-30T12:01:45.430Z"
     }
   ],
-  "grievances": [],
+  "grievances": [
+    {
+      "id": "g_522f324565",
+      "areaName": "2edew",
+      "state": "Andhra Pradesh",
+      "district": "Annamayya",
+      "vidhanSabha": "Pileru",
+      "parishad": "Annamayya Parishad",
+      "title": "dqwekmdkewfkew dqwekmdkewfkew dqwekmdkewfkewdqwekmdkewfkew dqwekmdkewfkew dqwekmdkewfkew",
+      "description": "dqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkewdqwekmdkewfkew",
+      "image": "https://res.cloudinary.com/dwwd9wxkf/image/upload/v1796103530/india-voice/grievances/gei3stshupxbkantqlfu.png",
+      "authorId": "u_5f0af57696",
+      "authorName": "dummy",
+      "status": "pending",
+      "createdAt": "2026-12-01T05:38:51.334Z",
+      "updatedAt": "2026-12-01T05:38:51.334Z"
+    }
+  ],
   "grievanceFeedback": [],
   "jobApplications": [],
   "brandingRequests": [],
