@@ -12,7 +12,8 @@ import {
 } from "react-router-dom";
 import "./styles.css";
 
-const API = "/api";
+const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || "http://localhost:5013").replace(/\/+$/, "");
+const API = import.meta.env.PROD && import.meta.env.VITE_BACKEND_URL ? `${BACKEND_URL}/api` : "/api";
 const roleLabel = {
   "full-admin": "Super Admin",
   "read-only-admin": "Admin Read Only",
@@ -124,7 +125,6 @@ const categories = [
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGES = 10;
-const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || "http://localhost:5013").replace(/\/+$/, "");
 
 function getPostImages(post) {
   const images = Array.isArray(post.images)
@@ -302,6 +302,8 @@ function Login() {
           <button className="primary full" disabled={loading}>
             {loading ? "Signing in..." : "Login"}
           </button>
+          <h3>user = admin@indiavoice.com</h3>
+          <h3>password = Admin@123</h3>
         </form>
       </div>
     </div>
