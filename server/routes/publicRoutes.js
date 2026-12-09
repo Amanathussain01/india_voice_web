@@ -9,7 +9,7 @@ router.get("/api/public/posts", (req, res) => {
   const db = readDb();
   let posts = db.posts
     .filter((post) => post.status === "published" && post.visibility !== "private")
-    .sort((a, b) => new Date(b.publishedAt || b.updatedAt).getTime() - new Date(a.publishedAt || a.updatedAt).getTime())
+    .sort((a, b) => new Date(b.publishedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.createdAt).getTime())
     .map(publicPost);
 
   const search = String(req.query.search || "").trim().toLowerCase();
@@ -164,7 +164,7 @@ router.get("/api/public/reporters-for-area", (req, res) => {
   if (!state || !district || !vidhanSabha || !parishad) return res.json({ reporters: [] });
   const db = readDb();
   const reporters = db.users
-    .filter((u) => u.role === "reporter" && u.accountType === "admin-reporter" && u.status !== "inactive" && !u.blocked
+    .filter((u) => u.role === "reporter" && ["internal-team", "admin-reporter"].includes(u.accountType) && u.status !== "inactive" && !u.blocked
       && areaNameMatches(u.state, state) && areaNameMatches(u.district, district)
       && areaNameMatches(u.vidhanSabha, vidhanSabha) && areaNameMatches(u.parishad, parishad))
     .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")))
@@ -190,6 +190,30 @@ router.get("/api/public/posts/:slug", (req, res) => {
   );
   if (!post) return res.status(404).json({ message: "Published post not found" });
   res.json({ post: publicPost(post) });
+});
+
+router.get("/api/public/youtube-videos", (_req, res) => {
+  const videos = [...(readDb().youtubeVideos || [])]
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  res.json({ videos });
+});
+
+router.get("/api/public/live-tv-config", (_req, res) => {
+  const thumbnailUrl = String(readDb().settings?.liveTvThumbnail || "").trim();
+  res.json({ thumbnailUrl });
+});
+
+router.get("/api/public/breaking-updates", (_req, res) => {
+  const items = readDb().posts
+    .filter((post) => post.status === "published" && post.visibility !== "private" && post.breakingUpdate === true)
+    .sort((a, b) => new Date(b.publishedAt || b.updatedAt || b.createdAt).getTime() - new Date(a.publishedAt || a.updatedAt || a.createdAt).getTime())
+    .map((post) => ({
+      id: post.id,
+      title: post.title,
+      slug: post.slug || post.id,
+      href: `/article/${encodeURIComponent(post.slug || post.id)}`,
+    }));
+  res.json({ items });
 });
 
 

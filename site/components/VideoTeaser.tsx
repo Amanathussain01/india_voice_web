@@ -1,25 +1,50 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "./LanguageProvider";
 import { DUMMY_VIDEO_POSTER } from "@/lib/video";
 import SafeImage from "./SafeImage";
 
+const API = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5013";
+
 export default function VideoTeaser() {
   const { lang } = useLanguage();
+  const [thumbnailUrl, setThumbnailUrl] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API}/api/public/live-tv-config`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && typeof data?.thumbnailUrl === "string") {
+          setThumbnailUrl(data.thumbnailUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const caption = lang === "en" ? "India Voice Live" : "इंडिया वॉइस लाइव";
   const sub =
     lang === "en" ? "Tap to watch the live stream" : "लाइव स्ट्रीम देखने के लिए टैप करें";
+  const posterSrc = thumbnailUrl
+    ? thumbnailUrl.startsWith("/uploads/")
+      ? `${API}${thumbnailUrl}`
+      : thumbnailUrl
+    : DUMMY_VIDEO_POSTER;
 
   return (
     <Link
-      href="/live"
+      href="/livetv"
       className="group/video mb-5 block overflow-hidden rounded-md border border-line dark:border-white/10"
     >
       <span className="relative block aspect-video w-full bg-navyDeep">
         <SafeImage
-          src={DUMMY_VIDEO_POSTER}
-          alt=""
+          src={posterSrc}
+          alt={caption}
           fill
           sizes="(min-width: 1024px) 420px, 100vw"
           className="object-cover opacity-90 transition duration-300 group-hover/video:scale-105 group-hover/video:opacity-100"

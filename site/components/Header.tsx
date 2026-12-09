@@ -14,6 +14,10 @@ import MarketTicker from "./MarketTicker";
 import CategoryNavItem from "./CategoryNavItem";
 import SafeImage from "./SafeImage";
 
+const API = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5013";
+
+type BreakingItem = { id: string; title: string; slug: string; href: string };
+
 function useNow() {
   const [now, setNow] = useState<Date | null>(null);
 
@@ -37,8 +41,50 @@ export default function Header() {
   const [contributor, setContributor] = useState<{ name: string } | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
+  const [breakingUpdates, setBreakingUpdates] = useState<BreakingItem[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const servicesRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
   const now = useNow();
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (servicesRef.current && !servicesRef.current.contains(target)) {
+        setServicesOpen(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(target)) {
+        setProfileOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setServicesOpen(false);
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API}/api/public/breaking-updates`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && Array.isArray(data.items)) {
+          setBreakingUpdates(data.items);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -205,20 +251,131 @@ export default function Header() {
             </svg>
           </Link>
 
-          <div className="relative">
-            <button type="button" aria-haspopup="true" aria-expanded={servicesOpen} onClick={() => setServicesOpen(v => !v)} className="rounded-full bg-brick px-3 py-2 text-xs font-bold text-white hover:opacity-90 dark:bg-marigold dark:text-navyDeep sm:px-4 sm:text-sm">Services ▾</button>
-            {servicesOpen && <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-lg border border-line bg-white p-2 text-sm shadow-xl dark:border-white/10 dark:bg-navyDeep">
-              <button onClick={() => openService("/post-grievance")} className="block w-full rounded-md px-3 py-2 text-left hover:bg-paper dark:hover:bg-white/10">Grievance</button>
-              <button onClick={() => openService("/job-application")} className="block w-full rounded-md px-3 py-2 text-left hover:bg-paper dark:hover:bg-white/10">Job – Join India Voice</button>
-              <div className="my-1 border-t border-line dark:border-white/10"/><p className="px-3 py-1 text-xs font-bold uppercase tracking-wide text-ink/50 dark:text-white/50">Branding</p>
-              <button onClick={() => openService("/branding/individual")} className="block w-full rounded-md px-3 py-2 text-left hover:bg-paper dark:hover:bg-white/10">Individual Branding</button>
-              <button onClick={() => openService("/branding/organization")} className="block w-full rounded-md px-3 py-2 text-left hover:bg-paper dark:hover:bg-white/10">Organization Branding</button>
-            </div>}
+          <div ref={servicesRef} className="relative">
+            <button
+              type="button"
+              aria-haspopup="true"
+              aria-expanded={servicesOpen}
+              onClick={() => {
+                setServicesOpen((v) => !v);
+                setProfileOpen(false);
+              }}
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-brick px-3 py-2 text-xs font-bold text-white transition hover:opacity-90 dark:bg-marigold dark:text-navyDeep sm:px-4 sm:text-sm"
+            >
+              <span>Services</span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                className={`transition-transform duration-150 ${servicesOpen ? "rotate-180" : ""}`}
+              >
+                <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            {servicesOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-line bg-white p-1.5 text-sm text-ink shadow-xl dark:border-white/15 dark:bg-navyDeep dark:text-white">
+                <button
+                  type="button"
+                  onClick={() => openService("/post-grievance")}
+                  className="block w-full rounded-lg px-3 py-2 text-left font-medium transition hover:bg-paper dark:hover:bg-white/10"
+                >
+                  Grievance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openService("/job-application")}
+                  className="block w-full rounded-lg px-3 py-2 text-left font-medium transition hover:bg-paper dark:hover:bg-white/10"
+                >
+                  Job – Join India Voice
+                </button>
+                <div className="my-1.5 border-t border-line dark:border-white/10" />
+                <p className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-ink/50 dark:text-white/50">
+                  Branding
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openService("/branding/individual")}
+                  className="block w-full rounded-lg px-3 py-2 text-left font-medium transition hover:bg-paper dark:hover:bg-white/10"
+                >
+                  Individual Branding
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openService("/branding/organization")}
+                  className="block w-full rounded-lg px-3 py-2 text-left font-medium transition hover:bg-paper dark:hover:bg-white/10"
+                >
+                  Organization Branding
+                </button>
+              </div>
+            )}
           </div>
           {contributor ? (
-            <div className="relative">
-              <button type="button" onClick={() => setProfileOpen(v => !v)} className="flex items-center gap-1.5 rounded-full bg-navy px-3 py-2 text-xs font-semibold text-white dark:bg-marigold dark:text-navyDeep sm:px-4 sm:text-sm"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20">{contributor.name[0]?.toUpperCase()}</span><span className="hidden sm:inline">{contributor.name}</span><span>⌄</span></button>
-              {profileOpen && <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-lg border border-line bg-white p-1 text-sm shadow-xl dark:border-white/10 dark:bg-navyDeep"><Link onClick={() => setProfileOpen(false)} className="block rounded-md px-3 py-2 hover:bg-paper dark:hover:bg-white/10" href="/post-news">Post News</Link><a onClick={() => setProfileOpen(false)} className="block rounded-md px-3 py-2 hover:bg-paper dark:hover:bg-white/10" href="/post-grievance">Post Grievance</a><Link onClick={() => setProfileOpen(false)} className="block rounded-md px-3 py-2 hover:bg-paper dark:hover:bg-white/10" href="/feedback-status">Feedback Status</Link><button onClick={publicLogout} className="block w-full rounded-md px-3 py-2 text-left text-red-600 hover:bg-red-50 dark:hover:bg-white/10">Logout</button></div>}
+            <div ref={profileRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={profileOpen}
+                onClick={() => {
+                  setProfileOpen((v) => !v);
+                  setServicesOpen(false);
+                }}
+                className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90 dark:bg-marigold dark:text-navyDeep sm:px-3.5 sm:text-sm"
+              >
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold dark:bg-navyDeep/15">
+                  {contributor.name[0]?.toUpperCase()}
+                </span>
+                <span className="hidden max-w-[120px] truncate sm:inline">{contributor.name}</span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className={`transition-transform duration-150 ${profileOpen ? "rotate-180" : ""}`}
+                >
+                  <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {profileOpen && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-xl border border-line bg-white p-1.5 text-sm text-ink shadow-xl dark:border-white/15 dark:bg-navyDeep dark:text-white">
+                  <div className="border-b border-line px-3 py-2 dark:border-white/10">
+                    <p className="text-[11px] text-ink/50 dark:text-white/50">Signed in as</p>
+                    <p className="truncate font-semibold">{contributor.name}</p>
+                  </div>
+                  <div className="py-1">
+                    <Link
+                      onClick={() => setProfileOpen(false)}
+                      className="block rounded-lg px-3 py-2 font-medium transition hover:bg-paper dark:hover:bg-white/10"
+                      href="/post-news"
+                    >
+                      Post News
+                    </Link>
+                    <Link
+                      onClick={() => setProfileOpen(false)}
+                      className="block rounded-lg px-3 py-2 font-medium transition hover:bg-paper dark:hover:bg-white/10"
+                      href="/post-grievance"
+                    >
+                      Post Grievance
+                    </Link>
+                    <Link
+                      onClick={() => setProfileOpen(false)}
+                      className="block rounded-lg px-3 py-2 font-medium transition hover:bg-paper dark:hover:bg-white/10"
+                      href="/feedback-status"
+                    >
+                      Feedback Status
+                    </Link>
+                  </div>
+                  <div className="border-t border-line pt-1 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={publicLogout}
+                      className="block w-full rounded-lg px-3 py-2 text-left font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-white/10"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : null}
 
@@ -227,19 +384,36 @@ export default function Header() {
       </div>
 
       {/* breaking news ticker */}
-      <div className="border-y border-navyDeep/10 bg-navyDeep text-white">
-        <div className="mx-auto flex max-w-wrap items-center px-4 sm:px-6">
-          <span className="mr-3 flex-none bg-marigold px-2 py-1.5 text-xs font-bold text-navyDeep">
+      <div className="border-y border-white/10 bg-gradient-to-r from-navyDeep via-[#13264d] to-navyDeep text-white shadow-sm">
+        <div className="mx-auto flex max-w-wrap items-center gap-3 px-4 py-1.5 sm:px-6">
+          <span className="flex flex-none items-center gap-2 rounded-sm bg-brick px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+            </span>
             {t.newsFlash}
           </span>
-          <div className="relative flex-1 overflow-hidden py-2">
-            <div className="flex w-max animate-marquee gap-16 whitespace-nowrap text-sm hover:[animation-play-state:paused]">
-              {(lang === "en" ? [...tickerEn, ...tickerEn] : [...ticker, ...ticker]).map((tk, i) => (
-                <span key={i} className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-marigold" />
-                  {tk}
-                </span>
-              ))}
+          <div className="relative flex-1 overflow-hidden py-1">
+            <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-navyDeep to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-navyDeep to-transparent" />
+            <div className="flex w-max animate-marquee items-center gap-12 whitespace-nowrap text-xs font-medium sm:text-sm hover:[animation-play-state:paused]">
+              {breakingUpdates.length > 0
+                ? [...breakingUpdates, ...breakingUpdates].map((item, i) => (
+                    <Link
+                      key={`${item.id}-${i}`}
+                      href={item.href}
+                      className="group flex items-center gap-2.5 text-white/95 transition hover:text-marigold"
+                    >
+                      <span className="h-1.5 w-1.5 rotate-45 bg-marigold transition group-hover:scale-125" />
+                      <span className="group-hover:underline">{item.title}</span>
+                    </Link>
+                  ))
+                : (lang === "en" ? [...tickerEn, ...tickerEn] : [...ticker, ...ticker]).map((tk, i) => (
+                    <span key={i} className="flex items-center gap-2.5 text-white/90">
+                      <span className="h-1.5 w-1.5 rotate-45 bg-marigold" />
+                      {tk}
+                    </span>
+                  ))}
             </div>
           </div>
         </div>
@@ -279,7 +453,7 @@ export default function Header() {
             </li>
             {categories.map((c) => (
               <li key={c}>
-                <Link href="#" onClick={() => setOpen(false)} className="block py-3">
+                <Link href={`/category/${encodeURIComponent(c)}`} onClick={() => setOpen(false)} className="block py-3">
                   {lang === "en" ? categoryLabels[c] ?? c : c}
                 </Link>
               </li>
@@ -320,7 +494,7 @@ function SearchSuggestions({
           return (
             <li key={item.id}>
               <Link
-                href={`/search?q=${encodeURIComponent(query)}`}
+                href={item.href || `/search?q=${encodeURIComponent(query)}`}
                 onClick={onNavigate}
                 className="flex gap-3 p-3 transition hover:bg-paper dark:hover:bg-white/5"
               >

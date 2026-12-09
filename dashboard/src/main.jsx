@@ -23,8 +23,19 @@ const accessLevelLabels = {
   "view-only": "View everything only",
   "submit-only": "Add posts → approval",
 };
-const hasFullAccess = (user) => user?.role === "full-admin" || user?.fullAccess === true || (!Array.isArray(user?.permissions) && user?.accessLevel === "full-access");
-const hasPermissionClient = (user, permission) => hasFullAccess(user) || (Array.isArray(user?.permissions) ? user.permissions.includes(permission) : (user?.role === "reporter" && user?.accountType !== "public-contributor" && ["posts.create","posts.edit_own","posts.submit","dashboard.access"].includes(permission)));
+const hasFullAccess = (user) => user?.role === "full-admin" || user?.fullAccess === true;
+const hasPermissionClient = (user, permission) => {
+  if (hasFullAccess(user)) return true;
+  if (Array.isArray(user?.permissions)) return user.permissions.includes(permission);
+  if (user?.role === "read-only-admin" || user?.accessLevel === "view-only") {
+    return ["dashboard.access","dashboard.stats.view","dashboard.activities.view","posts.read_published","posts.read_pending","users.view_team","users.view_public","services.view_jobs","services.view_branding","grievances.view","analytics.view","feedback.view"].includes(permission);
+  }
+  if (user?.role === "reporter" && user?.accountType !== "public-contributor" && user?.accountType !== "public-user") {
+    if (user?.accessLevel === "full-access") return ["dashboard.access","dashboard.stats.view","posts.read_published","posts.read_pending","posts.create","posts.edit_own","posts.submit","media.upload_images","grievances.manage_assigned","feedback.view"].includes(permission);
+    return ["dashboard.access","posts.read_published","posts.create","posts.edit_own","posts.submit","media.upload_images","grievances.manage_assigned","feedback.view"].includes(permission);
+  }
+  return false;
+};
 const isViewOnly = (user) => Array.isArray(user?.permissions)
   ? !user.permissions.some(p => ["posts.create","posts.edit_own","posts.edit_all","posts.submit","posts.publish"].includes(p))
   : user?.role === "read-only-admin" || user?.accessLevel === "view-only";
@@ -292,12 +303,6 @@ function Login() {
             {loading ? "Signing in..." : "Login"}
           </button>
         </form>
-        <div className="demo-box">
-          <b>Demo logins</b>
-          <br />Super Admin: admin@indiavoice.com / Admin@123
-          <br />Reporter: reporter@indiavoice.com / Reporter@123
-          <br />Read Only: readonly@indiavoice.com / ReadOnly@123
-        </div>
       </div>
     </div>
   );
@@ -334,8 +339,9 @@ function Layout() {
   const canPost = canSubmitPosts(user);
   const canViewUsers = hasPermissionClient(user,"users.view_team") || hasPermissionClient(user,"users.view_public");
   const canViewServices = hasPermissionClient(user,"services.view_jobs") || hasPermissionClient(user,"services.view_branding");
-  const canViewGrievances = hasPermissionClient(user,"grievances.view") || user?.role==="full-admin" || user?.role==="reporter";
-  const canViewFeedback = hasPermissionClient(user,"feedback.view") || user?.role==="full-admin" || user?.role==="read-only-admin";
+  const canManageYoutube = hasPermissionClient(user,"editorial.content.manage") || hasPermissionClient(user,"settings.manage") || hasPermissionClient(user,"media.manage");
+  const canViewGrievances = hasPermissionClient(user,"grievances.view") || hasPermissionClient(user,"grievances.manage_assigned");
+  const canViewFeedback = hasPermissionClient(user,"feedback.view") || hasPermissionClient(user,"feedback.manage");
 
   return (
     <div className="app-shell">
@@ -344,7 +350,7 @@ function Layout() {
           <span>IV</span>
           <div>
             <b>India Voice</b>
-            <small>Super Admin Panel</small>
+            <small>{userRoleLabel(user) || "Admin Panel"}</small>
           </div>
         </div>
         <nav>
@@ -368,6 +374,7 @@ function Layout() {
           {canViewGrievances && <button className={location.pathname.startsWith("/dashboard/grievances") ? "nav-item active" : "nav-item"} onClick={() => navigate("/dashboard/grievances")}><span>⚑</span> Manage Grievance</button>}
           {canViewFeedback && <button className={location.pathname.startsWith("/dashboard/grievance-feedback") ? "nav-item active" : "nav-item"} onClick={() => navigate("/dashboard/grievance-feedback")}><span>✉</span> Grievance Feedback</button>}
           {canViewServices && <button className={location.pathname.startsWith("/dashboard/services") ? "nav-item active" : "nav-item"} onClick={() => navigate("/dashboard/services")}><span>▣</span> Service Applications</button>}
+          {canManageYoutube && <button className={location.pathname.startsWith("/dashboard/youtube-videos") ? "nav-item active" : "nav-item"} onClick={() => navigate("/dashboard/youtube-videos")}><span>▶</span> Live TV Videos</button>}
         </nav>
         <div className="sidebar-bottom">
           <div className="role-chip">{userRoleLabel(user)}</div>
@@ -477,7 +484,7 @@ function UsersPage() {
     catch(e){setError(e.message);}
   }
   function openPermissionEditor(account){
-    setPermissionTarget(account);setSelectedPermissions(account.permissions||[]);setDesignation(account.designation||"Reporter");setCustomDesignation("");
+    setPermissionTarget(account);setSelectedPermissions(account.permissions||[]);setDesignation(account.designation||(account.role==="read-only-admin"?"Administrator":"Reporter"));setCustomDesignation("");
   }
   async function savePermissions(){
     if(!permissionTarget)return;
@@ -526,8 +533,8 @@ function UsersPage() {
           <td className="row-actions"><button onClick={()=>openProfile(x)}>View</button>{canBlock&&<button onClick={()=>updateAccount(x,{blocked:!x.blocked,blockMessage:x.blocked?"": "Blocked by administrator"})}>{x.blocked?"Unblock":"Block"}</button>}</td>
         </>}
       </tr>)}
-      {!loading&&!visible.length&&<tr><td colSpan="7" className="muted">No users found for these filters.</td></tr>}
-      {loading&&<tr><td colSpan="7" className="muted">Loading users...</td></tr>}
+      {!loading&&!visible.length&&<tr><td colSpan={tab==="team"?7:6} className="muted">No users found for these filters.</td></tr>}
+      {loading&&<tr><td colSpan={tab==="team"?7:6} className="muted">Loading users...</td></tr>}
       </tbody></table></div>
     <div className="pagination"><span>Page {page} of {totalPages} · {filtered.length} accounts</span><div><button disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><button disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)}>Next</button></div></div>
     {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><div className="modal user-profile-modal" onClick={e=>e.stopPropagation()}>
@@ -656,10 +663,10 @@ function PostsPage() {
 
 function RichEditor({ value, onChange }) {
   const ref = useRef(null);
+  const [mode, setMode] = useState("visual");
   useEffect(() => {
-    if (ref.current && ref.current.innerHTML !== value) ref.current.innerHTML = value || "";
-  }, [value]);
-
+    if (mode === "visual" && ref.current && ref.current.innerHTML !== value) ref.current.innerHTML = value || "";
+  }, [value, mode]);
   function cmd(command, arg = null) {
     document.execCommand(command, false, arg);
     onChange(ref.current?.innerHTML || "");
@@ -668,20 +675,29 @@ function RichEditor({ value, onChange }) {
 
   return (
     <div className="editor-wrap">
-      <div className="editor-tabs"><button className="selected">Visual</button><button type="button">Code</button></div>
-      <div className="editor-toolbar">
-        <select onChange={(e) => cmd("formatBlock", e.target.value)} defaultValue="p"><option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option></select>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("bold"); }}><b>B</b></button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("italic"); }}><i>I</i></button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("insertUnorderedList"); }}>☷</button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("insertOrderedList"); }}>☷</button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("formatBlock", "blockquote"); }}>❝</button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("justifyLeft"); }}>≡</button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("justifyCenter"); }}>≡</button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("justifyRight"); }}>≡</button>
-        <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt("Link URL"); if (url) cmd("createLink", url); }}>🔗</button>
+      <div className="editor-tabs">
+        <button type="button" className={mode === "visual" ? "selected" : ""} onClick={() => setMode("visual")}>Visual</button>
+        <button type="button" className={mode === "code" ? "selected" : ""} onClick={() => setMode("code")}>Code</button>
       </div>
-      <div ref={ref} className="rich-editor" contentEditable suppressContentEditableWarning onInput={(e) => onChange(e.currentTarget.innerHTML)} />
+      {mode === "visual" && (
+        <div className="editor-toolbar">
+          <select onChange={(e) => cmd("formatBlock", e.target.value)} defaultValue="p"><option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option></select>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("bold"); }}><b>B</b></button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("italic"); }}><i>I</i></button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("insertUnorderedList"); }}>☷</button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("insertOrderedList"); }}>☷</button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("formatBlock", "blockquote"); }}>❝</button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("justifyLeft"); }}>≡</button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("justifyCenter"); }}>≡</button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); cmd("justifyRight"); }}>≡</button>
+          <button type="button" onMouseDown={(e) => { e.preventDefault(); const url = window.prompt("Link URL (https://...)"); if (url && /^https?:\/\/|^mailto:|^\//i.test(url.trim())) cmd("createLink", url.trim()); }}>🔗</button>
+        </div>
+      )}
+      {mode === "visual" ? (
+        <div ref={ref} className="rich-editor" contentEditable suppressContentEditableWarning onInput={(e) => onChange(e.currentTarget.innerHTML)} />
+      ) : (
+        <textarea className="rich-editor" style={{ width: "100%", border: 0, fontFamily: "monospace", fontSize: 13 }} value={value} onChange={(e) => onChange(e.target.value)} />
+      )}
       <div className="word-count">Word count: {(value.replace(/<[^>]+>/g, " ").trim().match(/\S+/g) || []).length}</div>
     </div>
   );
@@ -695,7 +711,7 @@ function AddPost({ edit = false }) {
   const canSubmitForReview = hasPermissionClient(user,"posts.submit");
   const canUploadImages = hasPermissionClient(user,"media.upload_images");
   const [loadedAuthorId,setLoadedAuthorId]=useState("");
-  const [form, setForm] = useState({ title: "", summary: "", content: "", categories: [], tags: [], images: [], visibility: "public", excludeFromGoogleNews: false });
+  const [form, setForm] = useState({ title: "", summary: "", content: "", categories: [], tags: [], images: [], visibility: "public", excludeFromGoogleNews: false, breakingUpdate: false });
   const [loading, setLoading] = useState(edit);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -730,6 +746,7 @@ function AddPost({ edit = false }) {
           images: getPostImages(post),
           visibility: post.visibility || "public",
           excludeFromGoogleNews: Boolean(post.excludeFromGoogleNews),
+          breakingUpdate: Boolean(post.breakingUpdate),
         });
       })
       .catch((err) => setError(err.message))
@@ -886,6 +903,7 @@ function AddPost({ edit = false }) {
           </div>
 
           <div className="side-box"><div className="side-title">Google News <span>⌃</span></div><label className="checkbox-line"><input type="checkbox" checked={form.excludeFromGoogleNews} onChange={(e) => setForm({ ...form, excludeFromGoogleNews: e.target.checked })} /> Exclude from Google News Sitemap</label></div>
+          <div className="side-box"><div className="side-title">Breaking Update <span>⌃</span></div><label className="checkbox-line"><input type="checkbox" checked={form.breakingUpdate} onChange={(e) => setForm({ ...form, breakingUpdate: e.target.checked })} /> breaking-update (Flash News Marquee)</label></div>
         </aside>
       </div>
       {message && <div className="toast">{message}</div>}
@@ -1053,6 +1071,10 @@ function GrievanceManager({ feedbackMode = false }) {
 }
 
 async function openServiceFile(filename) {
+  if (/^https?:\/\//i.test(filename)) {
+    window.open(filename, "_blank", "noopener,noreferrer");
+    return;
+  }
   const tab = window.open("about:blank", "_blank");
   const token = localStorage.getItem("iv_token");
   try {
@@ -1095,6 +1117,22 @@ function ServiceSubmissions() {
     ["Applied Position",selected.position],["Current Organization",selected.currentOrganization||selected.organization],["Experience",selected.experience],
     ["Qualification",selected.qualification],["Specialization",selected.specialization],["Skills",selected.skills],["Languages",selected.languages],["Reason for Joining",selected.motivation]
   ]:[];
+  const brandingFields=selected?.type==="branding"?(selected.brandingType==="individual"?[
+    ["Full Name",selected.fullName],["Email",selected.email||selected.userEmail],["Mobile",selected.mobile],
+    ["State",selected.state],["District",selected.district],["City",selected.city],
+    ["Profession / Occupation",selected.profession],["Personal Brand Name",selected.brandName],["Social Media Links",selected.socialLinks],
+    ["Selected Services",selected.services],["Target Audience",selected.targetAudience],["Budget Range",selected.budget],
+    ["Preferred Completion Date",selected.timeline],["Branding Requirements",selected.description],
+    ["Submitted",selected.createdAt?new Date(selected.createdAt).toLocaleString():"—"]
+  ]:[
+    ["Organization Name",selected.organizationName],["Organization Type",selected.organizationType],["Contact Person",selected.contactName],
+    ["Designation",selected.designation],["Official Email",selected.officialEmail||selected.userEmail],["Mobile",selected.mobile],["Website",selected.website],
+    ["State",selected.state],["District",selected.district],["City",selected.city],["Office Address",selected.address],
+    ["Selected Services",selected.services],["Target Audience",selected.targetAudience],["Budget Range",selected.budget],
+    ["Expected Timeline",selected.timeline],["Organization Description",selected.description],
+    ["Submitted",selected.createdAt?new Date(selected.createdAt).toLocaleString():"—"]
+  ]):[];
+  const detailFields=selected?.type==="job"?jobFields:brandingFields;
   return <section>
     <div className="page-head"><div><h2>Service Applications</h2><p>Review job applications and branding requests submitted through the public website.</p></div><button className="secondary" onClick={load}>Refresh</button></div>
     {error&&<div className="error-box">{error}</div>}
@@ -1113,9 +1151,9 @@ function ServiceSubmissions() {
     </tbody></table></div></div>
     {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><div className="modal service-detail-modal" onClick={e=>e.stopPropagation()}>
       <div className="modal-head"><div><h3>{selected.type==="job"?"Job Application Details":selected.kind}</h3><p>{selected.displayName||selected.applicantName} · {selected.email||selected.applicantEmail}</p></div><button onClick={()=>setSelected(null)}>✕</button></div>
-      {selected.type==="job"?<div className="detail-grid">{jobFields.map(([label,value])=><div key={label}><small>{label}</small><b>{Array.isArray(value)?value.join(", "):value||"—"}</b></div>)}</div>:<pre className="detail-json">{JSON.stringify(selected,null,2)}</pre>}
-      <p><b>Status:</b> <span className={`status ${selected.status}`}>{selected.status}</span></p>
-      <div className="modal-actions"><button onClick={()=>setSelected(null)}>Close</button>{selected.type==="job"&&selected.resume&&<button onClick={()=>openServiceFile(selected.resume).catch(e=>setError(e.message))}>Open Resume</button>}</div>
+      <div className="detail-grid">{detailFields.map(([label,value])=><div key={label}><small>{label}</small><b>{Array.isArray(value)?value.join(", "):value||"—"}</b></div>)}</div>
+      <div className="detail-status-row"><b>Status:</b> <span className={`status ${selected.status}`}>{selected.status}</span></div>
+      <div className="modal-actions"><button className="secondary" onClick={()=>setSelected(null)}>Close</button>{selected.type==="job"&&selected.resume&&<button className="primary" onClick={()=>openServiceFile(selected.resume).catch(e=>setError(e.message))}>Open Resume</button>}{selected.type==="branding"&&(selected.referenceFiles||[]).map((file,index)=><button key={file} className="primary" onClick={()=>openServiceFile(file).catch(e=>setError(e.message))}>Open Reference{(selected.referenceFiles||[]).length>1?` ${index+1}`:""}</button>)}</div>
     </div></div>}
     {approvalTarget&&<div className="modal-backdrop" onClick={()=>setApprovalTarget(null)}><div className="modal permission-modal" onClick={e=>e.stopPropagation()}>
       <div className="modal-head"><div><h3>Approve Job Application</h3><p>Assign a designation and explicit permissions to {approvalTarget.applicantName}.</p></div><button onClick={()=>setApprovalTarget(null)}>✕</button></div>
@@ -1126,6 +1164,245 @@ function ServiceSubmissions() {
       <div className="modal-actions"><button onClick={()=>setApprovalTarget(null)}>Cancel</button><button className="primary" onClick={approveJob}>Confirm Approval & Assign Access</button></div>
     </div></div>}
   </section>;
+}
+
+function LiveTvVideosPage() {
+  const { user } = useAuth();
+  const [videos, setVideos] = useState([]);
+  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState("");
+  const [thumbnailUrl, setThumbnailUrl] = useState("");
+  const [savingThumb, setSavingThumb] = useState(false);
+  const [uploadingThumb, setUploadingThumb] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const canUploadImage = hasPermissionClient(user, "media.upload_images");
+
+  async function load() {
+    setLoading(true);
+    setError("");
+    try {
+      const [videosData, configData] = await Promise.all([
+        api("/admin/youtube-videos"),
+        api("/admin/live-tv-config"),
+      ]);
+      setVideos(videosData.videos || []);
+      setThumbnailUrl(configData.thumbnailUrl || "");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function saveThumbnail(nextUrl) {
+    setError("");
+    setMessage("");
+    setSavingThumb(true);
+    try {
+      const data = await api("/admin/live-tv-config", {
+        method: "PATCH",
+        body: JSON.stringify({ thumbnailUrl: nextUrl }),
+      });
+      setThumbnailUrl(data.thumbnailUrl || "");
+      setMessage(data.thumbnailUrl ? "Home page Live TV thumbnail saved." : "Home page Live TV thumbnail reset to default.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSavingThumb(false);
+    }
+  }
+
+  async function uploadThumbnailFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    setMessage("");
+    setUploadingThumb(true);
+    try {
+      const form = new FormData();
+      form.append("images", file);
+      const token = localStorage.getItem("iv_token");
+      const res = await fetch(`${BACKEND_URL}/api/uploads/images`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Thumbnail upload failed");
+      const uploadedUrl = data.images?.[0] || "";
+      if (uploadedUrl) {
+        await saveThumbnail(uploadedUrl);
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setUploadingThumb(false);
+      e.target.value = "";
+    }
+  }
+
+  async function addVideo(e) {
+    e.preventDefault();
+    setError("");
+    setMessage("");
+    setSaving(true);
+    try {
+      await api("/admin/youtube-videos", {
+        method: "POST",
+        body: JSON.stringify({ title, url }),
+      });
+      setTitle("");
+      setUrl("");
+      setMessage("YouTube video added to /livetv.");
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeVideo(id) {
+    if (!window.confirm("Remove this YouTube video from /livetv?")) return;
+    setError("");
+    setMessage("");
+    try {
+      await api(`/admin/youtube-videos/${id}`, { method: "DELETE" });
+      setMessage("YouTube video removed.");
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  return (
+    <section>
+      <div className="page-head">
+        <div>
+          <h2>Live TV — YouTube Videos</h2>
+          <p>Add YouTube video links shown beside the Live TV player on /livetv.</p>
+        </div>
+        <button className="secondary" onClick={load}>Refresh</button>
+      </div>
+      {error && <div className="error-box">{error}</div>}
+      {message && <div className="notice">{message}</div>}
+
+      <div className="panel" style={{ padding: 16, marginBottom: 16 }}>
+        <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>Home Page Live TV Thumbnail</h3>
+        <p className="muted" style={{ margin: "0 0 12px", fontSize: 12 }}>
+          Configure the thumbnail image shown on the home page Live TV card.
+        </p>
+        <div className="toolbar" style={{ padding: 0, border: 0, marginBottom: thumbnailUrl ? 12 : 0 }}>
+          <input
+            value={thumbnailUrl}
+            onChange={(e) => setThumbnailUrl(e.target.value)}
+            placeholder="Paste thumbnail image URL (https://...)"
+            style={{ flex: "2 1 320px" }}
+          />
+          {canUploadImage && (
+            <label className="secondary" style={{ display: "inline-flex", alignItems: "center", cursor: "pointer" }}>
+              {uploadingThumb ? "Uploading..." : "Upload Image"}
+              <input type="file" accept="image/*" onChange={uploadThumbnailFile} style={{ display: "none" }} disabled={uploadingThumb} />
+            </label>
+          )}
+          <button className="primary" type="button" onClick={() => saveThumbnail(thumbnailUrl)} disabled={savingThumb}>
+            {savingThumb ? "Saving..." : "Save Thumbnail"}
+          </button>
+          {thumbnailUrl && (
+            <button className="secondary" type="button" onClick={() => saveThumbnail("")} disabled={savingThumb}>
+              Reset
+            </button>
+          )}
+        </div>
+        {thumbnailUrl && (
+          <img
+            src={resolveImageUrl(thumbnailUrl)}
+            alt="Live TV Thumbnail Preview"
+            style={{ width: 220, aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6, border: "1px solid #e5e7eb" }}
+          />
+        )}
+      </div>
+
+      <form className="panel" style={{ padding: 16, marginBottom: 16 }} onSubmit={addVideo}>
+        <div className="toolbar" style={{ padding: 0, border: 0, marginBottom: 0 }}>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Video title (optional)"
+            style={{ flex: "1 1 220px" }}
+          />
+          <input
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            placeholder="Paste YouTube link (e.g. https://www.youtube.com/watch?v=...)"
+            required
+            style={{ flex: "2 1 320px" }}
+          />
+          <button className="primary" type="submit" disabled={saving}>
+            {saving ? "Adding..." : "Add YouTube Video"}
+          </button>
+        </div>
+      </form>
+
+      <div className="panel">
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thumbnail</th>
+                <th>Title</th>
+                <th>YouTube Link</th>
+                <th>Added</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {videos.map((v) => (
+                <tr key={v.id}>
+                  <td>
+                    <img
+                      src={v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`}
+                      alt={v.title}
+                      style={{ width: 96, height: 54, objectFit: "cover", borderRadius: 6, display: "block" }}
+                    />
+                  </td>
+                  <td><b>{v.title || "India Voice Video"}</b></td>
+                  <td>
+                    <a href={v.url} target="_blank" rel="noreferrer" style={{ color: "#2563eb", wordBreak: "break-all" }}>
+                      {v.url}
+                    </a>
+                  </td>
+                  <td>{v.createdAt ? new Date(v.createdAt).toLocaleString() : "—"}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button className="danger-text" onClick={() => removeVideo(v.id)}>Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!loading && videos.length === 0 && (
+                <tr>
+                  <td colSpan="5" className="muted">No YouTube videos added yet.</td>
+                </tr>
+              )}
+              {loading && (
+                <tr>
+                  <td colSpan="5" className="muted">Loading videos...</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function App() {
@@ -1143,6 +1420,7 @@ function App() {
             <Route path="/dashboard/grievances" element={<GrievanceManager />} />
             <Route path="/dashboard/grievance-feedback" element={<GrievanceManager feedbackMode />} />
             <Route path="/dashboard/services" element={<ServiceSubmissions />} />
+            <Route path="/dashboard/youtube-videos" element={<LiveTvVideosPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

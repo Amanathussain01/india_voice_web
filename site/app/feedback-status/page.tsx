@@ -14,32 +14,49 @@ export default function FeedbackStatus() {
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     const token = localStorage.getItem("iv_public_token");
     if (!token) { router.replace("/login?next=/feedback-status"); return; }
+    setLoading(true);
     const headers = { Authorization: `Bearer ${token}` };
     try {
       const [g, n] = await Promise.all([
         fetch(`${API}/api/community/grievances/mine`, { headers }),
         fetch(`${API}/api/community/posts/mine`, { headers }),
       ]);
+      if (g.status === 401 || n.status === 401) {
+        localStorage.removeItem("iv_public_token");
+        localStorage.removeItem("iv_public_user");
+        window.dispatchEvent(new Event("iv-auth-changed"));
+        router.replace("/login?next=/feedback-status");
+        return;
+      }
       const gd = await g.json(); const nd = await n.json();
-      if (g.ok) setGrievances(gd.grievances || []); else setError(gd.message || "Unable to load grievances");
-      if (n.ok) setNews(nd.posts || []); else setError(nd.message || "Unable to load news posts");
+      const errs: string[] = [];
+      if (g.ok) setGrievances(gd.grievances || []); else errs.push(gd.message || "Unable to load grievances");
+      if (n.ok) setNews(nd.posts || []); else errs.push(nd.message || "Unable to load news posts");
+      if (errs.length) setError(errs.join(" · "));
     } catch { setError("Server se connect nahi ho paaya."); }
+    finally { setLoading(false); }
   }
   useEffect(() => { load(); }, []);
 
   async function send(kind: "grievance" | "news", id: string) {
     setMessage(""); setError("");
     const token = localStorage.getItem("iv_public_token");
+    if (!token) { router.replace("/login?next=/feedback-status"); return; }
     const path = kind === "news" ? `/api/community/posts/${id}/feedback` : `/api/community/grievances/${id}/feedback`;
     const key = `${kind}:${id}`;
-    const r = await fetch(`${API}${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ message: feedback[key] || "" }) });
-    const d = await r.json();
-    if (!r.ok) setError(d.message || "Could not send feedback");
-    else { setMessage("Feedback submitted successfully."); setFeedback(v => ({ ...v, [key]: "" })); }
+    try {
+      const r = await fetch(`${API}${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ message: feedback[key] || "" }) });
+      const d = await r.json();
+      if (!r.ok) setError(d.message || "Could not send feedback");
+      else { setMessage("Feedback submitted successfully."); setFeedback(v => ({ ...v, [key]: "" })); }
+    } catch {
+      setError("Could not send feedback. Please try again.");
+    }
   }
 
   const card = (kind: "grievance" | "news", g: G) => {

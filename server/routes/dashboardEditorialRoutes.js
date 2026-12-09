@@ -1,6 +1,28 @@
 import express from "express";
 
-export default function createDashboardEditorialRouter({ readDb, writeDb, auth, requirePermission, requireAnyPermission, hasPermission }) {
+function extractYoutubeId(rawUrl) {
+  const value = String(rawUrl || "").trim();
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    let candidate = "";
+    if (host === "youtu.be") {
+      candidate = url.pathname.split("/").filter(Boolean)[0] || "";
+    } else if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      if (url.pathname === "/watch") candidate = url.searchParams.get("v") || "";
+      else {
+        const parts = url.pathname.split("/").filter(Boolean);
+        if (["embed", "shorts", "live", "v"].includes(parts[0])) candidate = parts[1] || "";
+      }
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(candidate) ? candidate : "";
+  } catch {
+    return "";
+  }
+}
+
+export default function createDashboardEditorialRouter({ readDb, writeDb, auth, requirePermission, requireAnyPermission, hasPermission, canViewGrievance, makeId, sanitizePostHtml }) {
   const router = express.Router();
 router.get("/api/admin/dashboard/stats", auth, requirePermission("dashboard.stats.view"), (req,res) => {
   const db=readDb(); const posts=db.posts||[]; const users=db.users||[];
@@ -67,7 +89,7 @@ router.patch("/api/posts/:id/editorial", auth, requireAnyPermission("editorial.h
   }
   if(req.body.content!==undefined) {
     if(!hasPermission(req.user,"editorial.content.manage")) return res.status(403).json({message:"Missing permission: editorial.content.manage"});
-    post.content=String(req.body.content);
+    post.content=sanitizePostHtml(req.body.content);
   }
   post.updatedAt=new Date().toISOString(); writeDb(db); res.json({post});
 });
@@ -82,6 +104,49 @@ router.patch("/api/admin/settings", auth, requirePermission("settings.manage"), 
   if(updates.maintenanceMode!==undefined && typeof updates.maintenanceMode!=="boolean") return res.status(400).json({message:"Maintenance mode must be true or false"});
   const db=readDb(); db.settings={...(db.settings||{}),...updates,updatedAt:new Date().toISOString(),updatedBy:req.user.id}; writeDb(db);
   res.json({settings:db.settings});
+});
+router.get("/api/admin/youtube-videos", auth, requireAnyPermission("editorial.content.manage","settings.manage","media.manage"), (_req,res) => {
+  const videos=[...(readDb().youtubeVideos||[])].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  res.json({videos});
+});
+router.post("/api/admin/youtube-videos", auth, requireAnyPermission("editorial.content.manage","settings.manage","media.manage"), (req,res) => {
+  const url=String(req.body?.url||"").trim();
+  const title=String(req.body?.title||"").trim();
+  const videoId=extractYoutubeId(url);
+  if(!videoId) return res.status(400).json({message:"Enter a valid YouTube video URL"});
+  const db=readDb(); db.youtubeVideos ||= [];
+  const video={
+    id:makeId("yt"),
+    title:title||"India Voice Video",
+    url,
+    videoId,
+    thumbnail:`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+    createdAt:new Date().toISOString(),
+    createdBy:req.user.id,
+  };
+  db.youtubeVideos.push(video); writeDb(db);
+  res.status(201).json({video});
+});
+router.delete("/api/admin/youtube-videos/:id", auth, requireAnyPermission("editorial.content.manage","settings.manage","media.manage"), (req,res) => {
+  const db=readDb(); db.youtubeVideos ||= [];
+  const index=db.youtubeVideos.findIndex(item=>item.id===req.params.id);
+  if(index<0) return res.status(404).json({message:"Video not found"});
+  db.youtubeVideos.splice(index,1); writeDb(db);
+  res.json({message:"Video deleted"});
+});
+router.get("/api/admin/live-tv-config", auth, requireAnyPermission("editorial.content.manage","settings.manage","media.manage"), (_req,res) => {
+  const thumbnailUrl=String(readDb().settings?.liveTvThumbnail||"").trim();
+  res.json({thumbnailUrl});
+});
+router.patch("/api/admin/live-tv-config", auth, requireAnyPermission("editorial.content.manage","settings.manage","media.manage"), (req,res) => {
+  const thumbnailUrl=String(req.body?.thumbnailUrl||"").trim();
+  if(thumbnailUrl && !/^https?:\/\/\S+$/i.test(thumbnailUrl) && !thumbnailUrl.startsWith("/uploads/")) {
+    return res.status(400).json({message:"Enter a valid image URL (https://...) or upload an image"});
+  }
+  const db=readDb();
+  db.settings={...(db.settings||{}),liveTvThumbnail:thumbnailUrl,updatedAt:new Date().toISOString(),updatedBy:req.user.id};
+  writeDb(db);
+  res.json({thumbnailUrl});
 });
   return router;
 }

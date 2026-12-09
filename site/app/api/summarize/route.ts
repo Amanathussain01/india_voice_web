@@ -1,7 +1,6 @@
 import dns from "node:dns";
 dns.setDefaultResultOrder("ipv4first");
 import { NextResponse } from "next/server";
-import { Jersey_15, Jersey_15_Charted } from "next/font/google";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5013";
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";

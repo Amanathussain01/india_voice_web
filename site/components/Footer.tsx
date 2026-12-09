@@ -6,10 +6,10 @@ import { useLanguage } from "./LanguageProvider";
 import { ui, categoryLabels, stateLabels } from "@/lib/i18n";
 
 const socials = [
-  { label: "Facebook", href: "#", path: "M14 9h3V6h-3c-1.7 0-3 1.3-3 3v2H9v3h2v6h3v-6h2.5l.5-3H14V9.5c0-.3.2-.5.5-.5Z" },
-  { label: "Twitter", href: "#", path: "M21 5.9c-.7.3-1.4.5-2.2.6.8-.5 1.4-1.2 1.6-2.2-.7.4-1.6.8-2.4.9A3.7 3.7 0 0 0 12 8.5c0 .3 0 .6.1.8a10.4 10.4 0 0 1-7.6-3.9c-.3.6-.5 1.2-.5 1.9 0 1.3.7 2.5 1.7 3.1-.6 0-1.2-.2-1.7-.5v.1c0 1.8 1.3 3.4 3 3.7-.3.1-.7.1-1 .1-.3 0-.5 0-.7-.1.5 1.5 1.9 2.6 3.6 2.7A7.4 7.4 0 0 1 3 18.4a10.4 10.4 0 0 0 5.7 1.7c6.8 0 10.6-5.7 10.6-10.6v-.5c.7-.5 1.3-1.2 1.7-2Z" },
-  { label: "YouTube", href: "#", path: "M21.6 8.2a2.8 2.8 0 0 0-2-2C17.9 5.7 12 5.7 12 5.7s-5.9 0-7.6.5a2.8 2.8 0 0 0-2 2C2 9.9 2 12 2 12s0 2.1.4 3.8a2.8 2.8 0 0 0 2 2c1.7.5 7.6.5 7.6.5s5.9 0 7.6-.5a2.8 2.8 0 0 0 2-2c.4-1.7.4-3.8.4-3.8s0-2.1-.4-3.8ZM10 14.6V9.4L14.7 12 10 14.6Z" },
-  { label: "Instagram", href: "#", path: "M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Zm0 5.8a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6ZM16.9 5H7.1A2.1 2.1 0 0 0 5 7.1v9.8A2.1 2.1 0 0 0 7.1 19h9.8a2.1 2.1 0 0 0 2.1-2.1V7.1A2.1 2.1 0 0 0 16.9 5Zm1 11.9c0 .5-.4 1-1 1H7.1c-.5 0-1-.4-1-1V7.1c0-.5.4-1 1-1h9.8c.5 0 1 .4 1 1v9.8ZM16.7 6.9a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z" },
+  { label: "Facebook", href: "https://www.facebook.com/indiavoicetv/", path: "M14 9h3V6h-3c-1.7 0-3 1.3-3 3v2H9v3h2v6h3v-6h2.5l.5-3H14V9.5c0-.3.2-.5.5-.5Z" },
+  { label: "Twitter", href: "https://x.com/indiavoicenews?lang=en", path: "M21 5.9c-.7.3-1.4.5-2.2.6.8-.5 1.4-1.2 1.6-2.2-.7.4-1.6.8-2.4.9A3.7 3.7 0 0 0 12 8.5c0 .3 0 .6.1.8a10.4 10.4 0 0 1-7.6-3.9c-.3.6-.5 1.2-.5 1.9 0 1.3.7 2.5 1.7 3.1-.6 0-1.2-.2-1.7-.5v.1c0 1.8 1.3 3.4 3 3.7-.3.1-.7.1-1 .1-.3 0-.5 0-.7-.1.5 1.5 1.9 2.6 3.6 2.7A7.4 7.4 0 0 1 3 18.4a10.4 10.4 0 0 0 5.7 1.7c6.8 0 10.6-5.7 10.6-10.6v-.5c.7-.5 1.3-1.2 1.7-2Z" },
+  { label: "YouTube", href: "https://www.youtube.com/@IndiaVoice", path: "M21.6 8.2a2.8 2.8 0 0 0-2-2C17.9 5.7 12 5.7 12 5.7s-5.9 0-7.6.5a2.8 2.8 0 0 0-2 2C2 9.9 2 12 2 12s0 2.1.4 3.8a2.8 2.8 0 0 0 2 2c1.7.5 7.6.5 7.6.5s5.9 0 7.6-.5a2.8 2.8 0 0 0 2-2c.4-1.7.4-3.8.4-3.8s0-2.1-.4-3.8ZM10 14.6V9.4L14.7 12 10 14.6Z" },
+  { label: "Instagram", href: "https://www.instagram.com/indiavoicenews/?hl=en", path: "M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5Zm0 5.8a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6ZM16.9 5H7.1A2.1 2.1 0 0 0 5 7.1v9.8A2.1 2.1 0 0 0 7.1 19h9.8a2.1 2.1 0 0 0 2.1-2.1V7.1A2.1 2.1 0 0 0 16.9 5Zm1 11.9c0 .5-.4 1-1 1H7.1c-.5 0-1-.4-1-1V7.1c0-.5.4-1 1-1h9.8c.5 0 1 .4 1 1v9.8ZM16.7 6.9a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z" },
 ];
 
 export default function Footer() {
@@ -49,7 +49,7 @@ export default function Footer() {
             <ul className="space-y-2 text-sm">
               {categories.slice(0, 7).map((c) => (
                 <li key={c}>
-                  <Link href="#" className="hover:text-marigold">
+                  <Link href={`/category/${encodeURIComponent(c)}`} className="hover:text-marigold">
                     {lang === "en" ? categoryLabels[c] ?? c : c}
                   </Link>
                 </li>
@@ -65,7 +65,7 @@ export default function Footer() {
             <ul className="space-y-2 text-sm">
               {stateList.slice(0, 7).map((st) => (
                 <li key={st}>
-                  <Link href="#" className="hover:text-marigold">
+                  <Link href={`/search?q=${encodeURIComponent(st)}`} className="hover:text-marigold">
                     {lang === "en" ? stateLabels[st] ?? st : st}
                   </Link>
                 </li>

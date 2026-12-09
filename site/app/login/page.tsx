@@ -27,7 +27,7 @@ export default function LoginPage() {
       localStorage.setItem("iv_public_user", JSON.stringify(data.user));
       window.dispatchEvent(new Event("iv-auth-changed"));
       const requested = new URLSearchParams(window.location.search).get("next") || "/post-news";
-      const allowed = ["/post-news", "/post-grievance", "/job-application", "/branding/individual", "/branding/organization"];
+      const allowed = ["/post-news", "/post-grievance", "/feedback-status", "/job-application", "/branding/individual", "/branding/organization"];
       router.push(allowed.includes(requested) ? requested : "/post-news");
     } catch (err) { setError(err instanceof Error ? err.message : "Unable to login. Please try again."); }
     finally { setBusy(false); }

@@ -78,3 +78,27 @@ td small{display:block;opacity:.65}
 .service-history{padding:0 18px 12px}
 @media(max-width:1050px){.stats.stats-five{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.stats.stats-five{grid-template-columns:1fr}.permission-groups{grid-template-columns:1fr}.detail-grid{grid-template-columns:1fr}.user-profile-modal,.service-detail-modal,.permission-modal{width:100%}.pagination{align-items:flex-start;flex-direction:column;gap:10px}.permission-toolbar{align-items:flex-start;flex-direction:column}}
+
+/* Alignment & button design improvements */
+.primary,.secondary{border-radius:6px;padding:8px 14px;font-size:13px;font-weight:600;line-height:1.2;transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.secondary{border:1px solid #d1d5db;background:#fff;color:#1f2937}
+.secondary:hover{background:#f9fafb;border-color:#9ca3af}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:6px}
+.toolbar input,.toolbar select{padding:8px 12px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-size:13px;height:38px}
+table th,table td{vertical-align:middle}
+.row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.row-actions button,td>button.danger-text{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;padding:5px 10px;border-radius:6px;font-size:12px;font-weight:600;line-height:1.2;transition:background-color .15s ease,border-color .15s ease}
+.row-actions button:hover{background:#dbeafe;border-color:#93c5fd}
+.row-actions .approve{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}
+.row-actions .approve:hover{background:#dcfce7;border-color:#86efac}
+.row-actions .danger-text,td>button.danger-text{border-color:#fecaca;background:#fef2f2;color:#dc2626}
+.row-actions .danger-text:hover,td>button.danger-text:hover{background:#fee2e2;border-color:#fca5a5}
+.service-detail-modal,.permission-modal,.user-profile-modal{max-height:90vh;overflow-y:auto;border-radius:8px}
+.detail-status-row{display:flex;align-items:center;gap:8px;padding:0 18px 14px;font-size:13px}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid #e5e7eb}
+.modal-actions button{border:1px solid #d1d5db;background:#fff;color:#1f2937;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:600;line-height:1.2;transition:background-color .15s ease,border-color .15s ease}
+.modal-actions button:hover{background:#f9fafb;border-color:#9ca3af}
+.modal-actions button.primary{border-color:#2456d8;background:#315be8;color:#fff}
+.modal-actions button.primary:hover{background:#2148c7;border-color:#1e40af}
+.permission-toolbar button{border:1px solid #d1d5db;background:#fff;color:#1f2937;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600}
+.permission-toolbar button:hover{background:#f3f4f6}

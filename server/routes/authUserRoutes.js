@@ -2,7 +2,7 @@ import { Router } from "express";
 
 export default function createAuthUserRouter(deps) {
   const router = Router();
-  const { readDb, writeDb, sessions, crypto, auth, allow, requireAnyPermission, hasPermission, cleanUser, hashPassword, verifyPassword, makeId, nextReporterId, ALL_PERMISSIONS, DESIGNATIONS } = deps;
+  const { readDb, writeDb, sessions, crypto, auth, allow, requireAnyPermission, hasPermission, cleanUser, hashPassword, verifyPassword, makeId, nextReporterId, ALL_PERMISSIONS, DESIGNATIONS, legacyPermissions } = deps;
 
 router.post("/api/auth/signup", (req, res) => {
   const name = String(req.body.name || "").trim();
@@ -70,7 +70,25 @@ router.post("/api/users", auth, allow("full-admin"), (req, res) => {
   if (role === "reporter" && (!mobile || !state || !district || !vidhanSabha || !parishad)) return res.status(400).json({ message: "Reporter mobile, State, District, Vidhan Sabha and Parishad are required" });
   const accessLevel = String(req.body.accessLevel || "submit-only");
   if (role === "reporter" && !["full-access", "view-only", "submit-only"].includes(accessLevel)) return res.status(400).json({ message: "Choose a valid reporter access level" });
-  const user = { id: makeId("u"), ...(role === "reporter" ? { reporterId: nextReporterId(db), accessLevel } : {}), name, email, passwordHash: hashPassword(password), role, status: "active", blocked: false, ...(role === "reporter" ? { accountType: "admin-reporter", mobile, state, district, stateCode, districtCode, vidhanSabha, parishad, createdAt: new Date().toISOString() } : {}) };
+  const now = new Date().toISOString();
+  const designation = role === "full-admin" ? "Super Admin" : role === "read-only-admin" ? "Administrator" : "Reporter";
+  const permissions = legacyPermissions({ role, accountType: "internal-team", accessLevel });
+  const user = {
+    id: makeId("u"),
+    ...(role === "reporter" ? { reporterId: nextReporterId(db), accessLevel } : {}),
+    name,
+    email,
+    passwordHash: hashPassword(password),
+    role,
+    accountType: "internal-team",
+    designation,
+    permissions,
+    status: "active",
+    blocked: false,
+    joinedAt: now,
+    createdAt: now,
+    ...(role === "reporter" ? { mobile, state, district, stateCode, districtCode, vidhanSabha, parishad } : {}),
+  };
   db.users.push(user);
   writeDb(db);
   res.status(201).json({ user: cleanUser(user) });

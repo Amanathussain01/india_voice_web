@@ -10,7 +10,7 @@ export default function ElectionStrip({ items }: { items: NewsItem[] }) {
           <h2 className="font-serif text-xl font-semibold sm:text-2xl">
             चुनावी हलचल
           </h2>
-          <Link href="#" className="text-xs font-semibold text-marigold hover:underline">
+          <Link href={`/category/${encodeURIComponent("चुनाव")}`} className="text-xs font-semibold text-marigold hover:underline">
             और भी खबरें
           </Link>
         </div>

@@ -56,7 +56,7 @@ export const sectionTitleTranslations: Record<string, string> = {
 
 export const ui = {
   hi: {
-    newsFlash: "न्यूज़ फ्लैश",
+    newsFlash: "ब्रेकिंग न्यूज़",
     search: "खबर खोजें",
     searchPlaceholder: "खबर खोजें...",
     login: "लॉगिन",
@@ -97,7 +97,7 @@ export const ui = {
     locale: "hi-IN",
   },
   en: {
-    newsFlash: "News Flash",
+    newsFlash: "Breaking News",
     search: "Search news",
     searchPlaceholder: "Search news...",
     login: "Login",

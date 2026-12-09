@@ -305,6 +305,7 @@ export default function ServiceApplicationForm({
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setError("");
     setSuccess("");
     if (!user) {
@@ -349,7 +350,7 @@ export default function ServiceApplicationForm({
           ? "Your job application has been submitted successfully."
           : "Your branding request has been submitted successfully.",
       );
-      (e.currentTarget as HTMLFormElement).reset();
+      form?.reset();
       setSelected([]);
       setResume(null);
       setPhoto(null);

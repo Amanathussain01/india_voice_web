@@ -10,6 +10,7 @@ export default function createServiceGrievanceRouter({
   readDb, writeDb, sessions, auth, allow, requirePermission, requireAnyPermission,
   hasPermission, cleanUser, makeId, areaNameMatches, canViewGrievance,
   upload, serviceUpload, videoUpload, BACKEND_URL, path, isMine, slugify, fs, uploadDir, cleanImageList,
+  ALL_PERMISSIONS, DESIGNATIONS, sanitizePostHtml,
 }) {
   const router = express.Router();
 router.patch("/api/grievances/:id/assign", auth, requirePermission("grievances.assign_reporters"), (req,res) => {
@@ -54,7 +55,7 @@ router.delete("/api/users/:id", auth, allow("full-admin"), (req, res) => {
   res.json({ message: "Account deleted successfully" });
 });
 
-router.use(createPostsMediaRouter({ readDb, writeDb, auth, requirePermission, requireAnyPermission, hasPermission, isMine, allow, upload, videoUpload, BACKEND_URL, cleanImageList, makeId, slugify, fs, path, uploadDir }));
+router.use(createPostsMediaRouter({ readDb, writeDb, auth, requirePermission, requireAnyPermission, hasPermission, isMine, allow, upload, videoUpload, BACKEND_URL, cleanImageList, makeId, slugify, fs, path, uploadDir, sanitizePostHtml }));
 
 // Public service applications: authenticated submissions are persisted in db.json.
 function parseServicePayload(req, res) {
@@ -71,20 +72,29 @@ function filePath(file) { return file ? `/uploads/${file.filename}` : null; }
 function requireText(payload, fields) {
   return fields.filter((field) => !String(payload[field] || "").trim());
 }
+function cleanupDiskFiles(files) {
+  for (const file of files) {
+    if (file?.path && fs.existsSync(file.path)) {
+      try { fs.unlinkSync(file.path); } catch {}
+    }
+  }
+}
 router.post("/api/community/job-applications", auth, serviceUpload.fields([{ name: "resume", maxCount: 1 }, { name: "profilePhoto", maxCount: 1 }]), async (req, res) => {
-  const payload = parseServicePayload(req, res); if (!payload) return;
-  if (req.user.accountType === "internal-team") return res.status(400).json({message:"India Voice Team members cannot submit a new public job application"});
+  const uploadedFiles = [...(req.files?.resume || []), ...(req.files?.profilePhoto || [])];
+  const fail = (status, message, extra = {}) => { cleanupDiskFiles(uploadedFiles); return res.status(status).json({ message, ...extra }); };
+  const payload = parseServicePayload(req, res); if (!payload) { cleanupDiskFiles(uploadedFiles); return; }
+  if (req.user.accountType === "internal-team") return fail(400, "India Voice Team members cannot submit a new public job application");
   const missing = requireText(payload, ["fullName", "email", "mobile", "dateOfBirth", "state", "district", "city", "address", "position", "experience", "qualification", "skills", "languages", "motivation"]);
   const resume = req.files?.resume?.[0];
-  if (missing.length) return res.status(400).json({ message: `Please complete required fields: ${missing.join(", ")}` });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(payload.email))) return res.status(400).json({ message: "Enter a valid email address" });
-  if (!/^\+?[0-9\s()-]{7,20}$/.test(String(payload.mobile))) return res.status(400).json({ message: "Enter a valid mobile number" });
+  if (missing.length) return fail(400, `Please complete required fields: ${missing.join(", ")}`);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(payload.email))) return fail(400, "Enter a valid email address");
+  if (!/^\+?[0-9\s()-]{7,20}$/.test(String(payload.mobile))) return fail(400, "Enter a valid mobile number");
   const allowedPositions = ["Reporter", "District Bureau Chief", "State Bureau Chief", "Bureau Chief", "Senior Reporter", "News Anchor", "Video Journalist", "Photojournalist", "Sub-Editor", "Content Writer", "Social Media Executive", "Camera Operator", "Digital News Editor", "Other"];
-  if (!allowedPositions.includes(String(payload.position))) return res.status(400).json({ message: "Select a valid job position" });
-  if (!resume) return res.status(400).json({ message: "Resume/CV is required" });
-  if (String(payload.email).toLowerCase() !== String(req.user.email).toLowerCase()) return res.status(400).json({ message: "Applicant email must match the logged-in account" });
+  if (!allowedPositions.includes(String(payload.position))) return fail(400, "Select a valid job position");
+  if (!resume) return fail(400, "Resume/CV is required");
+  if (String(payload.email).toLowerCase() !== String(req.user.email).toLowerCase()) return fail(400, "Applicant email must match the logged-in account");
   let profilePhoto = filePath(req.files?.profilePhoto?.[0]);
-  if(req.files?.profilePhoto?.[0]) { const file=req.files.profilePhoto[0]; try { profilePhoto=(await uploadImageBuffer(fs.readFileSync(file.path),{folder:"india-voice/applications",originalName:file.originalname})).url; fs.unlinkSync(file.path); } catch(error) { return res.status(502).json({message:"Profile image upload failed",error:error.message}); } }
+  if(req.files?.profilePhoto?.[0]) { const file=req.files.profilePhoto[0]; try { profilePhoto=(await uploadImageBuffer(fs.readFileSync(file.path),{folder:"india-voice/applications",originalName:file.originalname})).url; fs.unlinkSync(file.path); } catch(error) { return fail(502, "Profile image upload failed", { error: error.message }); } }
   const now = new Date().toISOString();
   const application = { ...payload, id: makeId("job"), userId: req.user.id, applicantName: req.user.name, applicantEmail: req.user.email, resume: filePath(resume), profilePhoto, status: "pending", createdAt: now, updatedAt: now };
   const db = readDb(); db.jobApplications ||= []; db.jobApplications.push(application); writeDb(db);
@@ -119,7 +129,8 @@ router.get("/api/community/branding-requests/mine", auth, (req, res) => {
 });
 router.get("/api/admin/service-submissions", auth, requireAnyPermission("services.view_jobs","services.view_branding"), (req, res) => {
   const db = readDb();
-  const safe = (item) => ({ ...item, resume: item.resume ? path.basename(item.resume) : null, profilePhoto: item.profilePhoto ? path.basename(item.profilePhoto) : null, referenceFiles: (item.referenceFiles || []).map(file => path.basename(file)) });
+  const toFileRef = (file) => (!file ? null : /^https?:\/\//i.test(file) ? file : path.basename(file));
+  const safe = (item) => ({ ...item, resume: toFileRef(item.resume), profilePhoto: toFileRef(item.profilePhoto), referenceFiles: (item.referenceFiles || []).map(toFileRef).filter(Boolean) });
   res.json({
     jobApplications: hasPermission(req.user,"services.view_jobs") ? (db.jobApplications || []).map(safe) : [],
     brandingRequests: hasPermission(req.user,"services.view_branding") ? (db.brandingRequests || []).map(safe) : []
@@ -161,9 +172,11 @@ router.patch("/api/admin/service-submissions/job/:id/reject", auth, requirePermi
   }
   writeDb(db); res.json({message:"Job application rejected",application});
 });
-router.patch("/api/admin/service-submissions/:type/:id/status", auth, requirePermission("services.manage_branding"), (req, res) => {
+router.patch("/api/admin/service-submissions/:type/:id/status", auth, requireAnyPermission("services.manage_applications","services.manage_branding"), (req, res) => {
   const { type, id } = req.params; const status = String(req.body.status || "");
   if (!["job", "branding"].includes(type) || !["pending", "approved", "rejected"].includes(status)) return res.status(400).json({ message: "Invalid submission type or status" });
+  const neededPermission = type === "job" ? "services.manage_applications" : "services.manage_branding";
+  if (!hasPermission(req.user, neededPermission)) return res.status(403).json({ message: `Missing permission: ${neededPermission}` });
   if (type === "job" && status === "approved") return res.status(400).json({ message: "Use the job approval workflow to assign designation and permissions" });
   const db = readDb(); const collection = type === "job" ? (db.jobApplications ||= []) : (db.brandingRequests ||= []);
   const record = collection.find(item => item.id === id); if (!record) return res.status(404).json({ message: "Submission not found" });
@@ -187,7 +200,7 @@ router.post("/api/community/grievances", auth, allow("reporter"), upload.single(
   if (!areaName || !state || !district || !vidhanSabha || !parishad || title.length < 5 || description.length < 10) return res.status(400).json({ message: "Area, State, District, Vidhan Sabha, Parishad, grievance title and description are required" });
   let assignedReporter = null;
   if (reporterId) {
-    assignedReporter = db.users.find((u) => u.id === reporterId && u.role === "reporter" && u.accountType === "admin-reporter" && u.status !== "inactive" && !u.blocked && areaNameMatches(u.state, state) && areaNameMatches(u.district, district) && areaNameMatches(u.vidhanSabha, vidhanSabha) && areaNameMatches(u.parishad, parishad));
+    assignedReporter = db.users.find((u) => u.id === reporterId && u.role === "reporter" && ["internal-team", "admin-reporter"].includes(u.accountType) && u.status !== "inactive" && !u.blocked && areaNameMatches(u.state, state) && areaNameMatches(u.district, district) && areaNameMatches(u.vidhanSabha, vidhanSabha) && areaNameMatches(u.parishad, parishad));
     if (!assignedReporter) return res.status(400).json({ message: "The selected reporter is not registered for this State, District, Vidhan Sabha and Parishad" });
   }
   let image = "";
@@ -200,18 +213,18 @@ router.post("/api/community/grievances", auth, allow("reporter"), upload.single(
 router.get("/api/community/grievances/mine", auth, (req, res) => {
   const db = readDb();
   const grievances = (db.grievances || [])
-    .filter((grievance) => canViewGrievance(grievance, req.user))
+    .filter((grievance) => grievance.authorId === req.user.id || grievance.userId === req.user.id || canViewGrievance(grievance, req.user))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json({ grievances });
 });
-router.get("/api/public/grievances", auth, (req, res) => {
-  if (!["full-admin", "reporter"].includes(req.user.role)) {
-    return res.status(403).json({ message: "Only the Super Admin and assigned reporter can view grievances" });
-  }
+router.get("/api/public/grievances", (_req, res) => {
   const db = readDb();
   const grievances = (db.grievances || [])
-    .filter((grievance) => grievance.status === "published" && canViewGrievance(grievance, req.user))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .filter((grievance) => grievance.status === "published")
+    .sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)))
+    .map(({ id, title, areaName, state, district, vidhanSabha, parishad, description, image, authorName, createdAt, updatedAt }) => ({
+      id, title, areaName, state, district, vidhanSabha, parishad, description, image, authorName, createdAt, updatedAt,
+    }));
   res.json({ grievances });
 });
 router.get("/api/grievances", auth, requireAnyPermission("grievances.view","grievances.manage_assigned"), (req, res) => {
@@ -221,8 +234,7 @@ router.get("/api/grievances", auth, requireAnyPermission("grievances.view","grie
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   res.json({ grievances });
 });
-router.post("/api/grievances/:id/publish", auth, (req, res) => {
-  if (req.user.role !== "full-admin") return res.status(403).json({ message: "Only a Super Admin can publish grievances" });
+router.post("/api/grievances/:id/publish", auth, requirePermission("grievances.publish"), (req, res) => {
   const db = readDb(); const g = (db.grievances || []).find(x => x.id === req.params.id);
   if (!g) return res.status(404).json({ message: "Grievance not found" });
   g.status = "published"; g.updatedAt = new Date().toISOString(); writeDb(db); res.json({ grievance: g });
@@ -230,7 +242,13 @@ router.post("/api/grievances/:id/publish", auth, (req, res) => {
 router.delete("/api/grievances/:id", auth, (req, res) => {
   if (req.user.role !== "full-admin") return res.status(403).json({ message: "Only a Super Admin can delete grievances" });
   const db = readDb(); db.grievances ||= []; const n = db.grievances.findIndex(g => g.id === req.params.id);
-  if (n < 0) return res.status(404).json({ message: "Grievance not found" }); db.grievances.splice(n, 1); db.grievanceFeedback = (db.grievanceFeedback || []).filter(f => f.grievanceId !== req.params.id); writeDb(db); res.json({ message: "Grievance deleted" });
+  if (n < 0) return res.status(404).json({ message: "Grievance not found" });
+  const [removed] = db.grievances.splice(n, 1);
+  if (removed?.image && String(removed.image).startsWith("/uploads/")) {
+    const file = path.join(uploadDir, path.basename(removed.image));
+    if (fs.existsSync(file)) { try { fs.unlinkSync(file); } catch {} }
+  }
+  db.grievanceFeedback = (db.grievanceFeedback || []).filter(f => f.grievanceId !== req.params.id); writeDb(db); res.json({ message: "Grievance deleted" });
 });
 router.post("/api/community/grievances/:id/feedback", auth, (req, res) => {
   const message = String(req.body.message || "").trim(); if (message.length < 3) return res.status(400).json({ message: "Please enter feedback" });
@@ -248,8 +266,7 @@ router.get("/api/grievance-feedback", auth, requirePermission("feedback.view"), 
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   res.json({ feedback });
 });
-router.delete("/api/grievance-feedback/:id", auth, (req, res) => {
-  if (req.user.role !== "full-admin") return res.status(403).json({ message: "Only a Super Admin can delete feedback" });
+router.delete("/api/grievance-feedback/:id", auth, requirePermission("feedback.manage"), (req, res) => {
   const db = readDb(); db.grievanceFeedback ||= []; const n = db.grievanceFeedback.findIndex(f => f.id === req.params.id); if (n < 0) return res.status(404).json({ message: "Feedback not found" }); db.grievanceFeedback.splice(n, 1); writeDb(db); res.json({ message: "Feedback deleted" });
 });
 

@@ -3,7 +3,7 @@ import { uploadImageBuffer, deleteCloudinaryImage } from "../config/cloudinary.j
 
 export default function createPostsMediaRouter(deps) {
   const router = express.Router();
-  const { readDb, writeDb, auth, requirePermission, requireAnyPermission, hasPermission, isMine, allow, upload, videoUpload, BACKEND_URL, cleanImageList, makeId, slugify, fs, path, uploadDir } = deps;
+  const { readDb, writeDb, auth, requirePermission, requireAnyPermission, hasPermission, isMine, allow, upload, videoUpload, BACKEND_URL, cleanImageList, makeId, slugify, fs, path, uploadDir, sanitizePostHtml } = deps;
 
 router.get("/api/posts", auth, (req, res) => {
   if (!hasPermission(req.user,"posts.read_published") && !hasPermission(req.user,"posts.read_pending") && !hasPermission(req.user,"posts.create")) return res.status(403).json({message:"You do not have permission to view posts"});
@@ -95,7 +95,7 @@ router.delete("/api/admin/media/:id", auth, requirePermission("media.delete"), a
 });
 
 router.post("/api/posts", auth, requirePermission("posts.create"), (req, res) => {
-  const { title, summary, content, categories = [], tags = [], images = [], visibility = "public", excludeFromGoogleNews = false, action = "draft" } = req.body;
+  const { title, summary, content, categories = [], tags = [], images = [], visibility = "public", excludeFromGoogleNews = false, breakingUpdate = false, action = "draft" } = req.body;
   if (!title?.trim()) return res.status(400).json({ message: "Title is required" });
   if (action === "review" && !hasPermission(req.user,"posts.submit")) return res.status(403).json({message:"You do not have permission to submit posts for approval"});
   if (action === "publish" && !hasPermission(req.user,"posts.publish")) return res.status(403).json({message:"You do not have permission to publish posts"});
@@ -107,7 +107,7 @@ router.post("/api/posts", auth, requirePermission("posts.create"), (req, res) =>
     title: title.trim(),
     summary: summary || "",
     excerpt: summary || "",
-    content: content || "",
+    content: sanitizePostHtml(content || ""),
     categories: Array.isArray(categories) ? categories : [],
     tags: Array.isArray(tags) ? tags : [],
     authorId: req.user.id,
@@ -120,6 +120,7 @@ router.post("/api/posts", auth, requirePermission("posts.create"), (req, res) =>
     status: action === "review" ? "pending" : action === "publish" ? "published" : "draft",
     visibility,
     excludeFromGoogleNews: Boolean(excludeFromGoogleNews),
+    breakingUpdate: Boolean(breakingUpdate),
     createdAt: now,
     updatedAt: now,
     ...(action === "publish" ? { publishedAt: now } : {})
@@ -158,13 +159,13 @@ router.put("/api/posts/:id", auth, (req, res, next) => { const post=readDb().pos
   const db = readDb();
   const post = db.posts.find((item) => item.id === req.params.id);
   if (!post) return res.status(404).json({ message: "Post not found" });
-  const { title, summary, content, categories = [], tags = [], images, visibility = "public", excludeFromGoogleNews = false, action = "draft" } = req.body;
+  const { title, summary, content, categories = [], tags = [], images, visibility = "public", excludeFromGoogleNews = false, breakingUpdate = false, action = "draft" } = req.body;
   if (action === "publish" && !hasPermission(req.user,"posts.publish")) return res.status(403).json({message:"You do not have permission to publish posts"});
   if (action === "review" && !hasPermission(req.user,"posts.submit")) return res.status(403).json({message:"You do not have permission to submit posts for approval"});
   post.title = title?.trim() || post.title;
   post.summary = summary || "";
   post.excerpt = summary || "";
-  post.content = content || "";
+  post.content = sanitizePostHtml(content || "");
   post.categories = Array.isArray(categories) ? categories : [];
   post.tags = Array.isArray(tags) ? tags : [];
   post.slug = post.slug || slugify(post.title, post.id);
@@ -176,8 +177,9 @@ router.put("/api/posts/:id", auth, (req, res, next) => { const post=readDb().pos
   post.date = post.date || new Date(post.publishedAt || post.updatedAt || post.createdAt).toLocaleDateString("hi-IN", { day: "2-digit", month: "long", year: "numeric" });
   post.visibility = visibility;
   post.excludeFromGoogleNews = Boolean(excludeFromGoogleNews);
+  post.breakingUpdate = Boolean(breakingUpdate);
   post.updatedAt = new Date().toISOString();
-  if (action === "publish") { post.status = "published"; post.publishedAt = new Date().toISOString(); post.approvedBy = req.user.id; delete post.rejectedAt; delete post.rejectedBy; delete post.rejectionReason; }
+  if (action === "publish") { post.status = "published"; post.publishedAt = post.publishedAt || new Date().toISOString(); post.approvedBy = req.user.id; delete post.rejectedAt; delete post.rejectedBy; delete post.rejectionReason; }
   if (action === "review") { post.status = "pending"; delete post.rejectedAt; delete post.rejectedBy; delete post.rejectionReason; }
   if (action === "draft") post.status = "draft";
   writeDb(db); res.json({ post });

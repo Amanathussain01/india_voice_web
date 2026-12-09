@@ -11,7 +11,7 @@ function normalizeImageFile(file) {
   const mimeType = String(file.mimetype || "").toLowerCase();
   const ext = path.extname(String(file.originalname || "").toLowerCase());
   const normalizedMime = mimeType === "image/jpg" ? "image/jpeg" : mimeType;
-  return { isAllowed: allowedImageMimeTypes.has(normalizedMime) || allowedImageExts.has(ext), extension: allowedImageMimeTypes.has(normalizedMime) ? ".jpg" : (allowedImageExts.has(ext) ? ext : ".img") };
+  return { isAllowed: allowedImageMimeTypes.has(normalizedMime) && allowedImageExts.has(ext), extension: allowedImageExts.has(ext) ? ext : ".jpg" };
 }
 const imageStorage = multer.memoryStorage();
 export const upload = multer({ storage: imageStorage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_req, file, cb) => { const { isAllowed } = normalizeImageFile(file); if (isAllowed) cb(null, true); else cb(new Error("Upload a JPG, PNG, WEBP, or GIF image")); } });

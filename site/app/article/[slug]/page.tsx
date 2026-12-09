@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -6,6 +7,21 @@ import ArticleSummary from "@/components/ArticleSummary";
 import { getPublishedPost } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+  const post = await getPublishedPost(params.slug);
+  if (!post) return { title: "Article Not Found | India Voice" };
+  return {
+    title: `${post.title} | India Voice`,
+    description: post.excerpt || post.title,
+    openGraph: {
+      title: post.title,
+      description: post.excerpt || post.title,
+      images: post.image ? [{ url: post.image }] : undefined,
+      type: "article",
+    },
+  };
+}
 
 export default async function ArticlePage({ params }: { params: { slug: string } }) {
   const post = await getPublishedPost(params.slug);
