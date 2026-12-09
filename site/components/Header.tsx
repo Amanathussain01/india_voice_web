@@ -386,31 +386,33 @@ export default function Header() {
       {/* breaking news ticker */}
       <div className="border-y border-white/10 bg-gradient-to-r from-navyDeep via-[#13264d] to-navyDeep text-white shadow-sm">
         <div className="mx-auto flex max-w-wrap items-center gap-3 px-4 py-1.5 sm:px-6">
-          <span className="flex flex-none items-center gap-2 rounded-sm bg-brick px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm">
-            <span className="relative flex h-2 w-2">
+          <span className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-sm bg-brick px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+            <span className="relative flex h-2 w-2 shrink-0">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
             </span>
             {t.newsFlash}
           </span>
-          <div className="relative flex-1 overflow-hidden py-1">
+          <div className="relative min-w-0 flex-1 overflow-hidden py-1">
             <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-navyDeep to-transparent" />
             <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-navyDeep to-transparent" />
             <div className="flex w-max animate-marquee items-center gap-12 whitespace-nowrap text-xs font-medium sm:text-sm hover:[animation-play-state:paused]">
               {breakingUpdates.length > 0
-                ? [...breakingUpdates, ...breakingUpdates].map((item, i) => (
-                    <Link
-                      key={`${item.id}-${i}`}
-                      href={item.href}
-                      className="group flex items-center gap-2.5 text-white/95 transition hover:text-marigold"
-                    >
-                      <span className="h-1.5 w-1.5 rotate-45 bg-marigold transition group-hover:scale-125" />
-                      <span className="group-hover:underline">{item.title}</span>
-                    </Link>
-                  ))
+                ? Array.from({ length: breakingUpdates.length <= 2 ? 4 : 2 }, () => breakingUpdates)
+                    .flat()
+                    .map((item, i) => (
+                      <Link
+                        key={`${item.id}-${i}`}
+                        href={item.href}
+                        className="group flex shrink-0 items-center gap-2.5 whitespace-nowrap text-white/95 transition hover:text-marigold"
+                      >
+                        <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-marigold transition group-hover:scale-125" />
+                        <span className="group-hover:underline">{String(item.title || "").replace(/\s+/g, " ")}</span>
+                      </Link>
+                    ))
                 : (lang === "en" ? [...tickerEn, ...tickerEn] : [...ticker, ...ticker]).map((tk, i) => (
-                    <span key={i} className="flex items-center gap-2.5 text-white/90">
-                      <span className="h-1.5 w-1.5 rotate-45 bg-marigold" />
+                    <span key={i} className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-white/90">
+                      <span className="h-1.5 w-1.5 shrink-0 rotate-45 bg-marigold" />
                       {tk}
                     </span>
                   ))}

@@ -272,39 +272,58 @@ export default function HomeScreen() {
           <View style={styles.breakingLabel}>
             <View style={styles.breakingDot} />
 
-            <Text style={styles.breakingLabelText}>
+            <Text style={styles.breakingLabelText} numberOfLines={1}>
               NEWS FLASH
             </Text>
           </View>
 
           <View style={styles.tickerWindow}>
             {breakingNews.length > 0 ? (
-              <Animated.View
-  style={[
-    styles.tickerTrack,
-    { transform: [{ translateX: tickerX }] },
-  ]}
->
-  <View style={styles.tickerGroup} onLayout={(e) => {
-    setTickerWidth(e.nativeEvent.layout.width + 40);
-  }}>
-    {breakingNews.map((item, index) => (
-      <Text key={`first-${item.id}-${index}`} style={styles.tickerText}>
-        {item.title}
-      </Text>
-    ))}
-  </View>
+              <ScrollView
+                horizontal
+                scrollEnabled={false}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.tickerScrollContent}
+              >
+                <Animated.View
+                  style={[
+                    styles.tickerTrack,
+                    { transform: [{ translateX: tickerX }] },
+                  ]}
+                >
+                  <View
+                    style={styles.tickerGroup}
+                    onLayout={(e) => {
+                      const w = e.nativeEvent.layout.width;
+                      if (w > 0) setTickerWidth(w);
+                    }}
+                  >
+                    {breakingNews.map((item, index) => (
+                      <Text
+                        key={`first-${item.id}-${index}`}
+                        style={styles.tickerText}
+                        numberOfLines={1}
+                      >
+                        {String(item.title || "").replace(/\s+/g, " ")}
+                      </Text>
+                    ))}
+                  </View>
 
-  <View style={[styles.tickerGroup, { marginLeft: 40 }]}>
-    {breakingNews.map((item, index) => (
-      <Text key={`second-${item.id}-${index}`} style={styles.tickerText}>
-        {item.title}
-      </Text>
-    ))}
-  </View>
-</Animated.View>
+                  <View style={styles.tickerGroup}>
+                    {breakingNews.map((item, index) => (
+                      <Text
+                        key={`second-${item.id}-${index}`}
+                        style={styles.tickerText}
+                        numberOfLines={1}
+                      >
+                        {String(item.title || "").replace(/\s+/g, " ")}
+                      </Text>
+                    ))}
+                  </View>
+                </Animated.View>
+              </ScrollView>
             ) : (
-              <Text style={styles.tickerText}>
+              <Text style={styles.tickerText} numberOfLines={1}>
                 अभी कोई News Flash नहीं है।
               </Text>
             )}
@@ -628,20 +647,25 @@ const styles = StyleSheet.create({
 
   tickerWindow: {
     flex: 1,
+    height: '100%',
     overflow: 'hidden',
     justifyContent: 'center',
   },
 
- tickerTrack: {
-  flexDirection: 'row',
-  alignItems: 'center',
-},
+  tickerScrollContent: {
+    alignItems: 'center',
+  },
 
-tickerGroup: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  flexShrink: 0,
-},
+  tickerTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  tickerGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
 
   tickerItem: {
     flexDirection: 'row',
